@@ -17,3 +17,14 @@ Marked at the line: `MDT:` taken over from upstream MicroDexed-touch's VintageSy
 - `MDT:` `moog.h`: `activeVoices()` (1 while the voice sounds), VSC's accessor; the plugin's
   silence test uses it. (VSC's no-op `voiceCapacity()` / `setVoiceLimit()` are not taken: a mono
   engine has no voice limit.)
+- `amyx:` `moog_fx.h`, `moog_fx.cpp`, `moog.h`, `moog.cpp`: the effects' lines (chorus 3 x 40 ms,
+  delay 750 ms, the reverb's 16 combs and 8 all-passes) are no longer arrays inside the object,
+  sized for `SAMPLING_RATE` (44.1 kHz): `Moog(sampleRate, fxMem)` takes the rate and the caller's
+  memory (`MoogFx::memFloats(sampleRate)` floats, from the plugin's instance), so the lines fit
+  any rate. The reverb's lengths scale with the rate (the original cut the last combs to the
+  44.1 kHz buffers above 44.1 kHz). `setSampleRate()` keeps that memory (a rate needing more plays
+  without effects). Same output at 44.1 kHz.
+- `amyx:` `MoogFx::setDelayReverb(on)`, `Moog::setDelayReverb(on)`: the delay and the reverb on or
+  off (off: their slots play dry, as VSC, which removed them, `MDT:` policy there; the chorus
+  stays). Switched on, both start from silence. On by default in the engine; the plugin's
+  `delay_reverb` parameter sets it (off by default).

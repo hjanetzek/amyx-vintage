@@ -29,9 +29,18 @@
 class Moog
 {
 public:
-    Moog();
+    /* amyx: the rate at construction, and the effects' memory
+     * (MoogFx::memFloats(sampleRate) floats; NULL: no effects); was Moog()
+     * at SAMPLING_RATE with the effects' lines inside the object */
+    explicit Moog(float sampleRate = (float) SAMPLING_RATE, float* fxMem = nullptr);
 
+    /* amyx: the effects keep their memory, so a rate whose lines need more
+     * than the construction rate's plays without them */
     void setSampleRate(float sampleRate);
+
+    /* amyx: the delay and reverb slots on or off (MoogFx::setDelayReverb) */
+    void setDelayReverb(bool on) { fx_.setDelayReverb(on); }
+    bool delayReverb() const     { return fx_.delayReverb(); }
 
     /* Renders I2S_BUFFER_WORDS frames; argument order as in mdaEPiano: (r, l).
      * The Model D is mono, so both channels carry the same signal. */
@@ -75,6 +84,8 @@ private:
     MoogFx    fx_;
 
     float     samplerate_ = (float) SAMPLING_RATE;
+    float*    fxMem_      = nullptr;   /* amyx */
+    int       fxFloats_   = 0;         /* amyx: what fxMem_ holds */
     int32_t   curProgram_ = 0;
 
     /* The voice renders mono; the split into two channels happens on the way

@@ -11,10 +11,14 @@
 #include <stdio.h>
 #include <string.h>
 
-Moog::Moog()
+Moog::Moog(float sampleRate, float* fxMem)   /* amyx: the rate, the effects' memory */
 {
+    if (sampleRate < 8000.0f) sampleRate = 8000.0f;
+    samplerate_ = sampleRate;
+    fxMem_      = fxMem;
+    fxFloats_   = fxMem ? MoogFx::memFloats(sampleRate) : 0;
     voice_.init(samplerate_);
-    fx_.init(samplerate_);
+    fx_.init(samplerate_, fxMem_);
     setProgram(0);
 }
 
@@ -31,7 +35,8 @@ void Moog::setSampleRate(float sampleRate)
 
     /* The effects rebuild their delay lines from scratch, which loses their
      * settings, so they are written back afterwards. */
-    fx_.init(sampleRate);
+    /* amyx: in the memory given at construction, if it is large enough */
+    fx_.init(sampleRate, MoogFx::memFloats(sampleRate) <= fxFloats_ ? fxMem_ : nullptr);
     for (int i = MOOG_FX_SLOT_A; i < MOOG_PARAM_COUNT; ++i)
         fx_.setParameter(i, voice_.parameter(i));
 }

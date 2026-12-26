@@ -18,9 +18,11 @@
 /* a third of a cycle apart. Three rather than one is what separates a chorus */
 /* from a vibrato: the beating between the lines is the effect.               */
 /* ------------------------------------------------------------------------ */
-void MoogChorus::init(float sampleRate)
+void MoogChorus::init(float sampleRate, float* mem)
 {
     sr_ = sampleRate;
+    buf_ = mem;                     /* amyx: the caller's memory */
+    kLen = length(sampleRate);      /* amyx */
     reset();
     setRate(0.35f);
     setDepth(0.5f);
@@ -30,7 +32,7 @@ void MoogChorus::init(float sampleRate)
 
 void MoogChorus::reset()
 {
-    memset(buf_, 0, sizeof(buf_));
+    memset(buf_, 0, sizeof(float) * (size_t) (MOOG_CHORUS_LINES * kLen));   /* amyx */
     write_ = 0;
     for (int k = 0; k < MOOG_CHORUS_LINES; ++k)
         phase_[k] = (float) k / (float) MOOG_CHORUS_LINES;
@@ -73,8 +75,9 @@ void MoogChorus::process(float* l, float* r, int n)
             int a = write_ - di;      while (a < 0) a += kLen;
             int b = a - 1;            if (b < 0)    b += kLen;
 
-            tap[k] = buf_[k][a] + (buf_[k][b] - buf_[k][a]) * fr;
-            buf_[k][write_] = in + tap[k] * fb_;
+            float* line = buf_ + k * kLen;   /* amyx: was buf_[k] */
+            tap[k] = line[a] + (line[b] - line[a]) * fr;
+            line[write_] = in + tap[k] * fb_;
         }
 
         if (++write_ >= kLen) write_ = 0;
@@ -98,9 +101,11 @@ void MoogChorus::process(float* l, float* r, int n)
 /* before it -- which is what a tape echo does and what makes a long feedback */
 /* setting decay into something soft instead of piling up.                    */
 /* ------------------------------------------------------------------------ */
-void MoogDelay::init(float sampleRate)
+void MoogDelay::init(float sampleRate, float* mem)
 {
     sr_ = sampleRate;
+    buf_ = mem;                     /* amyx: the caller's memory */
+    kLen = length(sampleRate);      /* amyx */
     reset();
     setTime(0.45f);
     setFeedback(0.35f);
@@ -110,7 +115,7 @@ void MoogDelay::init(float sampleRate)
 
 void MoogDelay::reset()
 {
-    memset(buf_, 0, sizeof(buf_));
+    memset(buf_, 0, sizeof(float) * (size_t) kLen);   /* amyx */
     write_ = 0;
     tone_.reset();
     time_ = target_;
@@ -187,36 +192,62 @@ const int MoogReverb::kComb[MOOG_REVERB_COMBS] =
 const int MoogReverb::kAllpass[MOOG_REVERB_ALLPASS] =
     { 556, 441, 341, 225 };
 
-void MoogReverb::init(float sampleRate)
+/* amyx: the lengths of channel ch's combs and all-passes at this rate. The
+ * tunings are in samples at 44.1 kHz and scale with the rate; the buffers
+ * (floats()) are sized to match, where the original cut the last lengths to
+ * buffers sized for 44.1 kHz. */
+void MoogReverb::lengths(float sampleRate, int ch, int* comb, int* allpass)
+{
+    const float scale = sampleRate / 44100.0f;
+    const int spread = ch ? MOOG_REVERB_SPREAD : 0;
+    for (int i = 0; i < MOOG_REVERB_COMBS; ++i) {
+        int len = (int) ((float) (kComb[i] + spread) * scale);
+        comb[i] = len < 8 ? 8 : len;
+    }
+    for (int i = 0; i < MOOG_REVERB_ALLPASS; ++i) {
+        int len = (int) ((float) (kAllpass[i] + spread) * scale);
+        allpass[i] = len < 8 ? 8 : len;
+    }
+}
+
+int MoogReverb::floats(float sampleRate)   /* amyx */
+{
+    int n = 0;
+    for (int ch = 0; ch < 2; ++ch) {
+        int comb[MOOG_REVERB_COMBS], ap[MOOG_REVERB_ALLPASS];
+        lengths(sampleRate, ch, comb, ap);
+        for (int i = 0; i < MOOG_REVERB_COMBS; ++i)   n += comb[i];
+        for (int i = 0; i < MOOG_REVERB_ALLPASS; ++i) n += ap[i];
+    }
+    return n;
+}
+
+void MoogReverb::init(float sampleRate, float* mem)
 {
     sr_ = sampleRate;
 
-    /* The tunings are in samples at 44.1 kHz. The buffers are sized for that,
-     * so a different rate scales the lengths used rather than the storage. */
-    const float scale = sr_ / 44100.0f;
-
+    /* amyx: the lengths scaled to the rate (lengths()), the blocks in mem:
+     * channel 0's combs, its all-passes, then channel 1's */
     for (int ch = 0; ch < 2; ++ch) {
-        const int spread = ch ? MOOG_REVERB_SPREAD : 0;
+        lengths(sampleRate, ch, combLen_[ch], apLen_[ch]);
 
         int off = 0;
         for (int i = 0; i < MOOG_REVERB_COMBS; ++i) {
-            int len = (int) ((float) (kComb[i] + spread) * scale);
-            if (len < 8) len = 8;
-            if (off + len > kCombLen) len = kCombLen - off;
             combOff_[ch][i] = off;
-            combLen_[ch][i] = len;
-            off += len;
+            off += combLen_[ch][i];
         }
+        combBuf_[ch] = mem;
+        combTotal_[ch] = off;
+        mem += off;
 
         off = 0;
         for (int i = 0; i < MOOG_REVERB_ALLPASS; ++i) {
-            int len = (int) ((float) (kAllpass[i] + spread) * scale);
-            if (len < 8) len = 8;
-            if (off + len > kAllpassLen) len = kAllpassLen - off;
             apOff_[ch][i] = off;
-            apLen_[ch][i] = len;
-            off += len;
+            off += apLen_[ch][i];
         }
+        allpassBuf_[ch] = mem;
+        apTotal_[ch] = off;
+        mem += off;
     }
 
     reset();
@@ -228,8 +259,10 @@ void MoogReverb::init(float sampleRate)
 
 void MoogReverb::reset()
 {
-    memset(combBuf_,    0, sizeof(combBuf_));
-    memset(allpassBuf_, 0, sizeof(allpassBuf_));
+    for (int ch = 0; ch < 2; ++ch) {   /* amyx: the blocks in the caller's memory */
+        memset(combBuf_[ch],    0, sizeof(float) * (size_t) combTotal_[ch]);
+        memset(allpassBuf_[ch], 0, sizeof(float) * (size_t) apTotal_[ch]);
+    }
     memset(combPos_,    0, sizeof(combPos_));
     memset(apPos_,      0, sizeof(apPos_));
     memset(combLp_,     0, sizeof(combLp_));
@@ -296,16 +329,40 @@ void MoogReverb::process(float* l, float* r, int n)
 /* ------------------------------------------------------------------------ */
 /* The section                                                               */
 /* ------------------------------------------------------------------------ */
-void MoogFx::init(float sampleRate)
+int MoogFx::memFloats(float sampleRate)   /* amyx */
 {
-    chorus_.init(sampleRate);
-    delay_.init(sampleRate);
-    reverb_.init(sampleRate);
+    return MOOG_CHORUS_LINES * MoogChorus::length(sampleRate)
+         + MoogDelay::length(sampleRate)
+         + MoogReverb::floats(sampleRate);
+}
+
+/* amyx: the three effects' lines in mem (memFloats() floats), NULL: none */
+void MoogFx::init(float sampleRate, float* mem)
+{
+    mem_ = mem;
     slot_[0] = slot_[1] = MOOG_FX_OFF;
+    if (!mem) return;
+    chorus_.init(sampleRate, mem);
+    mem += MOOG_CHORUS_LINES * MoogChorus::length(sampleRate);
+    delay_.init(sampleRate, mem);
+    mem += MoogDelay::length(sampleRate);
+    reverb_.init(sampleRate, mem);
+}
+
+/* amyx: switched on, the two start from silence (their lines hold whatever
+ * was in them when they were switched off) */
+void MoogFx::setDelayReverb(bool on)
+{
+    if (on && !delayReverb_ && mem_) {
+        delay_.reset();
+        reverb_.reset();
+    }
+    delayReverb_ = on;
 }
 
 void MoogFx::reset()
 {
+    if (!mem_) return;              /* amyx */
     chorus_.reset();
     delay_.reset();
     reverb_.reset();
@@ -351,12 +408,14 @@ void MoogFx::process(float* l, float* r, int n)
     /* Slot A first, then slot B. A chorus into a reverb is not the same thing
      * as a reverb into a chorus, and which one it is should be the player's
      * decision rather than an accident of the code. */
-    if (slot_[0] != MOOG_FX_OFF) runSlot(slot_[0], l, r, n);
+    /* amyx: kind(): a slot's effect, off while switched off or without memory */
+    const int a = kind(0), b = kind(1);
+    if (a != MOOG_FX_OFF) runSlot(a, l, r, n);
 
     /* One instance per effect, so a slot that repeats the other one would
      * feed a line into itself. Skipped rather than allowed. */
-    if (slot_[1] != MOOG_FX_OFF && slot_[1] != slot_[0])
-        runSlot(slot_[1], l, r, n);
+    if (b != MOOG_FX_OFF && b != a)
+        runSlot(b, l, r, n);
 
     /* Two effects in series, each with its own wet level, can sum past full
      * scale -- measured, a delay at maximum feedback into an undamped reverb

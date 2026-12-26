@@ -46,7 +46,13 @@ enum MoogFxKind {
 class MoogChorus
 {
 public:
-    void  init(float sampleRate);
+    /* amyx: the lines in memory of the caller's (length(sr) floats per line,
+     * MOOG_CHORUS_LINES lines), sized for the rate given to init() */
+    static int length(float sampleRate)
+    {
+        return (int) (MOOG_CHORUS_MAX_MS * 0.001f * sampleRate) + 4;
+    }
+    void  init(float sampleRate, float* mem);
     void  reset();
     void  setRate(float v);      /* 0..1 */
     void  setDepth(float v);
@@ -55,9 +61,9 @@ public:
     void  process(float* l, float* r, int n);
 
 private:
-    static const int kLen = (int) (MOOG_CHORUS_MAX_MS * 0.001f * SAMPLING_RATE) + 4;
-
-    float buf_[MOOG_CHORUS_LINES][kLen] = {};
+    /* amyx: was float buf_[MOOG_CHORUS_LINES][kLen], kLen from SAMPLING_RATE */
+    float* buf_  = nullptr;     /* line k at buf_ + k * kLen */
+    int   kLen   = 0;
     int   write_ = 0;
     float phase_[MOOG_CHORUS_LINES] = {};
     float inc_   = 0.0f;
@@ -73,7 +79,12 @@ private:
 class MoogDelay
 {
 public:
-    void  init(float sampleRate);
+    /* amyx: the line in memory of the caller's (length(sr) floats) */
+    static int length(float sampleRate)
+    {
+        return (int) (MOOG_DELAY_MAX_MS * 0.001f * sampleRate) + 4;
+    }
+    void  init(float sampleRate, float* mem);
     void  reset();
     void  setTime(float v);      /* 0..1 */
     void  setFeedback(float v);
@@ -82,9 +93,9 @@ public:
     void  process(float* l, float* r, int n);
 
 private:
-    static const int kLen = (int) (MOOG_DELAY_MAX_MS * 0.001f * SAMPLING_RATE) + 4;
-
-    float    buf_[kLen] = {};
+    /* amyx: was float buf_[kLen], kLen from SAMPLING_RATE */
+    float*   buf_   = nullptr;
+    int      kLen   = 0;
     int      write_ = 0;
     float    time_  = 0.0f;     /* samples, smoothed */
     float    target_= 0.0f;
@@ -100,7 +111,11 @@ private:
 class MoogReverb
 {
 public:
-    void  init(float sampleRate);
+    /* amyx: the combs and all-passes of both channels in memory of the
+     * caller's (floats(sr) floats), their lengths scaled to the rate rather
+     * than cut to buffers sized for 44.1 kHz */
+    static int floats(float sampleRate);
+    void  init(float sampleRate, float* mem);
     void  reset();
     void  setSize(float v);      /* 0..1 */
     void  setDamping(float v);
@@ -118,11 +133,15 @@ private:
     /* One flat block per channel rather than twenty-four separate arrays:
      * the offsets are fixed, and a single block is easier on the linker and
      * on the cache than two dozen scattered ones. */
-    static const int kCombLen    = 11024 + MOOG_REVERB_COMBS   * MOOG_REVERB_SPREAD;
-    static const int kAllpassLen =  1563 + MOOG_REVERB_ALLPASS * MOOG_REVERB_SPREAD;
+    /* amyx: the blocks in the caller's memory (see floats()), was
+     * float combBuf_[2][kCombLen], allpassBuf_[2][kAllpassLen] with
+     * kCombLen = 11024 + 8 * 23, kAllpassLen = 1563 + 4 * 23 (44.1 kHz) */
+    static void lengths(float sampleRate, int ch, int* comb, int* allpass);
 
-    float combBuf_[2][kCombLen]       = {};
-    float allpassBuf_[2][kAllpassLen] = {};
+    float* combBuf_[2]    = {};
+    float* allpassBuf_[2] = {};
+    int    combTotal_[2]  = {};
+    int    apTotal_[2]    = {};
 
     int   combOff_[2][MOOG_REVERB_COMBS]      = {};
     int   combLen_[2][MOOG_REVERB_COMBS]      = {};
@@ -146,8 +165,19 @@ private:
 class MoogFx
 {
 public:
-    void init(float sampleRate);
+    /* amyx: the memory init() takes, in floats: the lines of all three effects
+     * at this rate */
+    static int memFloats(float sampleRate);
+    /* amyx: mem = memFloats(sampleRate) floats (zeroed or not), NULL: no effects
+     * (every slot plays dry) */
+    void init(float sampleRate, float* mem);
     void reset();
+
+    /* amyx: the delay and the reverb on or off (off: their slots play dry, as
+     * in VintageSynthCollection, which removed them). Switched on, they start
+     * from silence. The chorus is not affected. */
+    void setDelayReverb(bool on);
+    bool delayReverb() const { return delayReverb_; }
 
     /* Takes the parameter IDs of the effects section; anything else is
      * ignored, so the caller can pass every parameter through. Returns true
@@ -161,11 +191,24 @@ public:
      * entirely. */
     bool isBypassed() const
     {
-        return slot_[0] == MOOG_FX_OFF && slot_[1] == MOOG_FX_OFF;
+        return kind(0) == MOOG_FX_OFF && kind(1) == MOOG_FX_OFF;   /* amyx: kind() */
     }
 
 private:
     void runSlot(int kind, float* l, float* r, int n);
+
+    /* amyx: what slot s runs: off without the memory, and for the delay and
+     * the reverb while they are switched off */
+    int kind(int s) const
+    {
+        const int k = slot_[s];
+        if (!mem_) return MOOG_FX_OFF;
+        if (!delayReverb_ && (k == MOOG_FX_DELAY || k == MOOG_FX_REVERB)) return MOOG_FX_OFF;
+        return k;
+    }
+
+    float* mem_ = nullptr;          /* amyx */
+    bool   delayReverb_ = true;     /* amyx */
 
     MoogChorus chorus_;
     MoogDelay  delay_;

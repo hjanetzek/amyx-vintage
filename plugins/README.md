@@ -63,10 +63,3 @@ marked changes.
 - ROM data is never committed. ROM engines read the user's files through amyx's host file API (API
   v10, planned) and report a missing ROM instead of failing (see the top-level README).
 - No backward compatibility is promised yet: parameter lists, ids and LV2 ports may change.
-
-## The placeholder
-
-`vintage_test/` is a trivial sine instrument that exists only to exercise the pipeline (LV2 bundle,
-TTL checks, firmware registry, CI) before the first engine. Delete it, its `plugins.list` line,
-`test/lv2_bitexact.sh` (or turn it into the first engine's case) and the `vintage_test` greps in
-`.github/workflows/ci.yml` and `scripts/build_firmware.sh` once MD lands.

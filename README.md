@@ -6,9 +6,8 @@ plugins. One source per engine builds as an LV2 plugin (Linux hosts, zynthian), 
 harness `amyx-dsp`, into MicroDexed-touch through its amyx adapter, and, where an engine fits, into
 the amyx board firmware (ESP32-S3; a nice-to-have target, not a constraint).
 
-**Status: skeleton.** No engine is ported yet; `vintage_test` is a placeholder sine instrument that
-keeps the pipeline (CMake, LV2 bundles, TTL checks, firmware registry, CI) exercised until the first
-engine lands. Nothing here is stable yet: plugin ids, parameters and LV2 ports may change.
+**Status:** the first engine, `md`, is ported (MD: PicoFaceMD). Nothing here is stable yet: plugin
+ids, parameters and LV2 ports may change.
 
 **Licence:** GPL-3.0-or-later (LICENSE, NOTICE). The engines are GPL-3; amyx itself is MIT.
 
@@ -35,7 +34,7 @@ amyx/                  git submodule: https://github.com/hjanetzek/amyx (main, p
 plugins/               AMYX_EXTRA_PLUGIN_DIRS (see plugins/README.md: the per-engine layout)
   plugins.list         the plugin ids, in order
   plugins.cmake        LV2 URI base https://github.com/hjanetzek/amyx-vintage/dsp/, prefix "AMYX", licence
-  vintage_test/        PLACEHOLDER sine instrument (delete once MD lands)
+  md/                  MD (PicoFaceMD): the amyx adapter md.c, md_engine.cpp, md.cmake
 third_party/           the upstream engine copies, one dir per engine (changes marked MDT: / amyx:)
 test/check_ttl.sh      every listed plugin's LV2 bundle has our URI, name prefix, licence (ctest vintage_ttl)
 test/lv2_bitexact.sh   LV2 bundles vs amyx-dsp, bit-exact (a case of amyx's ctest lv2_bitexact)
@@ -53,8 +52,8 @@ git submodule update --init
 amyx/dsp/mi/fetch.sh               # optional: amyx's MI plugins (their lv2_bitexact cases), as CI does
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
 ctest --test-dir build             # amyx's tests over our plugins, TTL checks, LV2 bit-exactness
-build/amyx/dsp-host/amyx-dsp check vintage_test --calib amyx/host/dsp-host/calib/esp32s3_32x4.txt
-ls build/lv2/vintage_test.lv2      # LV2_PATH=$PWD/build/lv2 jalv https://github.com/hjanetzek/amyx-vintage/dsp/vintage_test
+build/amyx/dsp-host/amyx-dsp check md --calib amyx/host/dsp-host/calib/esp32s3_32x4.txt
+ls build/lv2/md.lv2                # LV2_PATH=$PWD/build/lv2 jalv https://github.com/hjanetzek/amyx-vintage/dsp/md
 ```
 
 LV2 bundles only (no rtaudio/rtmidi/lilv needed): `cmake -B build-lv2 -DAMYX_LV2_ONLY=ON && cmake

@@ -1,7 +1,6 @@
 # The plugins of this dir, in registry order (amyx/dsp/extra_plugins.cmake): one directory per line,
 # directory name = plugin id = descriptor symbol amyx_dsp_plugin_<id>. Only listed dirs are built, so
 # helper dirs (e.g. _common/) need no '_' rule. '#' starts a comment.
-vintage_test    # PLACEHOLDER: delete once md lands (see vintage_test/vintage_test.c)
 md              # MD: PicoFaceMD (third_party/PicoFaceMD), a monophonic ladder synth
 # planned (ids to be chosen by the port, see README.md):
 #   SM  Solina String Ensemble

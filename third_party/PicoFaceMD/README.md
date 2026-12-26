@@ -14,4 +14,6 @@ around it (controller, MIDI front end, bridge, IPC).
 Marked at the line: `MDT:` taken over from upstream MicroDexed-touch's VintageSynthCollection copy
 (`VintageSynthCollection/upstream/PicoFaceMD`), `amyx:` made here.
 
-(none yet)
+- `MDT:` `moog.h`: `activeVoices()` (1 while the voice sounds), VSC's accessor; the plugin's
+  silence test uses it. (VSC's no-op `voiceCapacity()` / `setVoiceLimit()` are not taken: a mono
+  engine has no voice limit.)

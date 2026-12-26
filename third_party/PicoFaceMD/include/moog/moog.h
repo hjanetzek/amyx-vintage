@@ -52,6 +52,9 @@ public:
     uint8_t getVolume() const;
 
     /* --- Programs -------------------------------------------------------- */
+    /* MDT: VintageSynthCollection: 1 while the (single) voice sounds */
+    int     activeVoices() const { return voice_.isActive() ? 1 : 0; }
+
     int32_t getProgramCount() const { return MOOG_NPROGRAMS; }
     int32_t getProgram() const      { return curProgram_; }
     void    setProgram(int32_t program);

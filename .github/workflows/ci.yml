@@ -1,0 +1,102 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  host:
+    # amyx-dsp harness and amyx's tests over this repo's plugins (dsp_so_/dsp_lint_), the LV2 bundles
+    # (TTL checks, bit-exactness, our identity check), amyx-dsp check
+    runs-on: ubuntu-24.04
+    container: debian:trixie   # rtaudio 6 / rtmidi 6, as amyx's CI
+    strategy:
+      matrix:
+        fp: [table, strict]
+    steps:
+      - name: deps
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates cmake ninja-build pkg-config g++ \
+            libasound2-dev librtaudio-dev librtmidi-dev lv2-dev liblilv-dev libsndfile1-dev python3
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - name: git safe.directory
+        run: git config --global --add safe.directory '*'
+      - name: fetch amyx's MI sources (its lv2_bitexact test uses macro_osc/modal_res)
+        run: amyx/dsp/mi/fetch.sh
+      - name: build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DAMYX_DSP_FP_MODE=${{ matrix.fp }}
+          cmake --build build
+      - name: test
+        run: ctest --test-dir build --output-on-failure
+      - name: amyx-dsp check
+        run: |
+          for p in $(sed -e 's/#.*//' -e 's/[[:space:]].*//' plugins/plugins.list | grep -v '^$'); do
+            build/amyx/dsp-host/amyx-dsp check $p --calib amyx/host/dsp-host/calib/esp32s3_32x4.txt
+          done
+      - name: "lv2lint (report only)"
+        run: |
+          if command -v lv2lint >/dev/null; then
+            for p in $(sed -e 's/#.*//' -e 's/[[:space:]].*//' plugins/plugins.list | grep -v '^$'); do
+              LV2_PATH=$PWD/build/lv2 lv2lint https://github.com/hjanetzek/amyx-vintage/dsp/$p || true
+            done
+          else echo "lv2lint not packaged in debian trixie; skipped"; fi
+
+  lv2-only:
+    # the LV2-only build (-DAMYX_LV2_ONLY=ON), as packagers would use it
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: deps
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates cmake ninja-build pkg-config g++ \
+            lv2-dev python3
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - name: git safe.directory
+        run: git config --global --add safe.directory '*'
+      - name: build
+        run: |
+          cmake -B build-lv2 -G Ninja -DCMAKE_BUILD_TYPE=Release -DAMYX_LV2_ONLY=ON
+          cmake --build build-lv2
+      - name: bundle identity
+        run: test/check_ttl.sh build-lv2/lv2
+
+  firmware:
+    # the amyx board firmware with plugins/ as an extra plugin dir, and esp-lint on our plugins
+    # (the board is a nice-to-have target: a plugin that doesn't fit there can leave this job's checks)
+    runs-on: ubuntu-24.04
+    container: espressif/idf:v5.4.1
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - name: git safe.directory
+        run: git config --global --add safe.directory '*'
+      - name: build
+        shell: bash
+        run: |
+          amyx/firmware/fetch.sh
+          . $IDF_PATH/export.sh
+          cd amyx/firmware && idf.py -B $GITHUB_WORKSPACE/build/fw -DSDKCONFIG=$GITHUB_WORKSPACE/build/fw/sdkconfig \
+            -DAMYX_EXTRA_PLUGIN_DIRS=$GITHUB_WORKSPACE/plugins build
+          $GITHUB_WORKSPACE/test/check_registry.sh $GITHUB_WORKSPACE/build/fw
+      - name: esp-lint
+        # (esp_lint.sh --extra-dirs runs this in the same image via docker; here we already are in it)
+        shell: bash
+        run: |
+          . $IDF_PATH/export.sh
+          python3 amyx/host/dsp-host/tools/esp_lint.py --dsp amyx/dsp --out /tmp/el \
+            --extra-dirs $GITHUB_WORKSPACE/plugins
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amyx-vintage-firmware
+          path: |
+            build/fw/amyx.bin
+            build/fw/ota_data_initial.bin
+            build/fw/partition_table/partition-table.bin
+            build/fw/bootloader/bootloader.bin

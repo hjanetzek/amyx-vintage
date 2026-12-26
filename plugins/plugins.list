@@ -1,0 +1,13 @@
+# The plugins of this dir, in registry order (amyx/dsp/extra_plugins.cmake): one directory per line,
+# directory name = plugin id = descriptor symbol amyx_dsp_plugin_<id>. Only listed dirs are built, so
+# helper dirs (e.g. _common/) need no '_' rule. '#' starts a comment.
+vintage_test    # PLACEHOLDER: delete once md lands (see vintage_test/vintage_test.c)
+# planned (ids to be chosen by the port, see README.md):
+#   MD  Minimoog Model D
+#   SM  Solina String Ensemble
+#   MT  Mellotron
+#   VS  Prophet VS
+#   JV  JV-880      (ROM, needs amyx v10)
+#   M1  Korg M1     (ROM, needs amyx v10)
+#   D5  D-50        (ROM, needs amyx v10)
+#   CM  CM-32L      (ROM, needs amyx v10)

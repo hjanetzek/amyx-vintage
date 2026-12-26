@@ -16,7 +16,7 @@ engine lands. Nothing here is stable yet: plugin ids, parameters and LV2 ports m
 
 | id | engine | source | ROM data | amyx needs | board | status |
 |---|---|---|---|---|---|---|
-| MD | Minimoog Model D | Michi71 (PicoFaceMD) | none | - | probably | planned |
+| `md` | Minimoog Model D | Michi71 (PicoFaceMD) | none | - | probably (33 % est.) | **ported**: 62 params, 25 presets, own FX (delay/reverb switch, off) |
 | SM | Solina String Ensemble | Michi71 | none | - | key limit | planned |
 | MT | Mellotron | Michi71 | none (tapes built in, CC BY 4.0) | - | a few tapes | planned |
 | VS | Prophet VS | Michi71 | optional: the user's .syx banks | v10 for .syx | maybe, few voices | planned |

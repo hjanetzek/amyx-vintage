@@ -42,6 +42,12 @@ public:
     void setDelayReverb(bool on) { fx_.setDelayReverb(on); }
     bool delayReverb() const     { return fx_.delayReverb(); }
 
+    /* amyx: the bend as a fraction of the Bend parameter's range, -1..+1
+     * (setPitchBend()'s 14 bits without the quantisation), and whether the
+     * effects section runs (any slot in use: the output has a tail) */
+    void setPitchBendNormalised(float n) { voice_.setPitchBend(n); }
+    bool fxActive() const                { return !fx_.isBypassed(); }
+
     /* Renders I2S_BUFFER_WORDS frames; argument order as in mdaEPiano: (r, l).
      * The Model D is mono, so both channels carry the same signal. */
     void process(int16_t* outputs_r, int16_t* outputs_l);

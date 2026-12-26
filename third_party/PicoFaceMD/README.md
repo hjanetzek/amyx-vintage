@@ -28,3 +28,5 @@ Marked at the line: `MDT:` taken over from upstream MicroDexed-touch's VintageSy
   off (off: their slots play dry, as VSC, which removed them, `MDT:` policy there; the chorus
   stays). Switched on, both start from silence. On by default in the engine; the plugin's
   `delay_reverb` parameter sets it (off by default).
+- `amyx:` `moog.h`: `setPitchBendNormalised()` (the bend without `setPitchBend()`'s 14-bit
+  quantisation: amyx passes semitones) and `fxActive()` (the plugin's silence test).
